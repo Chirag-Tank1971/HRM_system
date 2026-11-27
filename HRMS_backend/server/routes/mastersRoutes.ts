@@ -2452,24 +2452,16 @@ mastersRouter.put('/notifications/read-all', async (req: AuthenticatedRequest, r
   try {
     const notifsCol = getDbCollection('notifications');
     const currentUser = req.user;
+    if (!currentUser) return res.json({ success: true, updated: 0 });
 
-    if (currentUser) {
-      const matchCriteria: any[] = [
-        { userId: currentUser.id },
-        { userId: 'ALL' },
-      ];
-      if (currentUser.employeeId) {
-        matchCriteria.push({ userId: currentUser.employeeId });
-      }
-      if (currentUser.role) {
-        matchCriteria.push({ userRole: currentUser.role });
-      }
-      await notifsCol.updateMany({ $or: matchCriteria }, { $set: { isRead: true } });
-    } else {
-      await notifsCol.updateMany({}, { $set: { isRead: true } });
+    // Mark exactly what this user's list shows (an admin also sees HR, Management and HOD alerts)
+    const visible = await computeVisibleNotifications(currentUser);
+    const ids = visible.filter((n) => !n.isRead && n.id).map((n) => n.id);
+    if (ids.length) {
+      await notifsCol.updateMany({ id: { $in: ids } }, { $set: { isRead: true } });
     }
 
-    res.json({ success: true });
+    res.json({ success: true, updated: ids.length });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to mark all notifications as read.' });
   }

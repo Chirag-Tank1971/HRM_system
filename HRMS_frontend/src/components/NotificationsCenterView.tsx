@@ -142,25 +142,23 @@ export const NotificationsCenterView: React.FC<NotificationsCenterViewProps> = (
     setNotifications((prev) =>
       prev.map((n) => (n.id === id || (n as any)._id === id ? { ...n, isRead: true } : n))
     );
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('notifications-updated'));
-    }
     try {
-      await api.markNotificationRead(id);
+      await api.markNotificationRead(id); // announces 'notifications-updated' once saved
     } catch (err) {
       console.error('Failed to mark notification as read:', err);
+      fetchNotifications();
     }
   };
 
   const handleMarkAllRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('notifications-updated'));
-    }
+    // The API call announces 'notifications-updated' once the server has saved; announcing it
+    // earlier made the list reload the old unread state.
     try {
       await api.markAllNotificationsRead();
     } catch (err) {
       console.error('Failed to mark all as read:', err);
+      fetchNotifications(); // show the real state again
     }
   };
 
